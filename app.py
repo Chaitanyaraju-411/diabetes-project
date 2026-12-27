@@ -56,7 +56,8 @@ def answer(q):
     s = cosine_similarity(m[-1], m[:-1])[0]
     return NOTES[s.argmax()] if s.max() > 0 else "I don't have that in my notes. Please ask a doctor."
 
-st.title("Diabetes risk check")
+st.set_page_config(page_title="Diabetes Risk Predictor", page_icon="🩺")
+st.title("🩺 Diabetes Risk Predictor")
 st.caption("A student project. This is an estimate, not a diagnosis.")
 model, best, table, background = train()
 
@@ -105,7 +106,8 @@ For urgent symptoms, tell the person to get medical help immediately.
 Earlier chat: {st.session_state.chat[-6:]}
 Question: {q}"""
         reply = client.models.generate_content(model="gemini-3.8-flash", contents=prompt).text
-    except Exception:
+    except Exception as e:
+        st.error(str(e)[:300])
         reply = "AI is unavailable right now. Saved note: " + answer(q)
     st.chat_message("assistant").write(reply)
     st.session_state.chat += [("user", q), ("assistant", reply)]
