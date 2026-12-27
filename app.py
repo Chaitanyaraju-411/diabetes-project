@@ -164,6 +164,12 @@ def chat_widget(humour):
     st.button("✖️" if st.session_state.chat_open else "🤖", key="chat_fab",
               on_click=toggle_chat, help="Chat about diabetes")
     if not st.session_state.chat_open:
+        st.markdown("""<style>
+        .st-key-chat_fab button {
+          background:url("https://cdn-icons-png.flaticon.com/512/18355/18355222.png")
+          center/80% no-repeat, #fff}
+        .st-key-chat_fab button p {font-size:0}
+        </style>""", unsafe_allow_html=True)
         return
 
     with st.container(key="chat_panel"):
@@ -200,3 +206,5 @@ chat_widget(humour)
 
 with st.expander("Model comparison"):
     st.dataframe(table, hide_index=True)
+
+st.caption("[Chatbot icon by littleicon - Flaticon](https://www.flaticon.com/free-icon/happy_18355222)")
