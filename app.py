@@ -1,3 +1,4 @@
+# ========== IMPORT LIBRARIES ==========
 import numpy as np, pandas as pd, shap, streamlit as st
 import matplotlib.pyplot as plt
 from sklearn.ensemble import RandomForestClassifier
@@ -12,6 +13,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
+# ========== INPUT COLUMNS AND DIABETES NOTES (used by the chatbot) ==========
 COLS = ["Age", "Glucose", "BMI", "BloodPressure", "DiabetesPedigreeFunction"]
 NAMES = ["Age", "Glucose", "BMI", "Diastolic BP", "Family history score"]
 # Starter notes. Replace with text from WHO / ICMR documents and cite them.
@@ -25,6 +27,7 @@ NOTES = [
  "Blood pressure: high blood pressure often occurs with diabetes and adds to heart and kidney risk.",
 ]
 
+# ========== TRAIN 4 ML MODELS AND PICK THE BEST ONE ==========
 @st.cache_resource
 def train():
     df = pd.read_csv("diabetes.csv")
@@ -50,17 +53,20 @@ def train():
     best = table.loc[table["CV ROC-AUC"].idxmax(), "Model"]
     return pipes[best], best, table, Xtr.sample(50, random_state=1)
 
+# ========== BACKUP ANSWER FROM SAVED NOTES (if the AI fails) ==========
 def answer(q):
     v = TfidfVectorizer(stop_words="english")
     m = v.fit_transform(NOTES + [q])
     s = cosine_similarity(m[-1], m[:-1])[0]
     return NOTES[s.argmax()] if s.max() > 0 else "I don't have that in my notes. Please ask a doctor."
 
+# ========== PAGE TITLE AND MODEL LOADING ==========
 st.set_page_config(page_title="Diabetes Risk Predictor", page_icon="🩺")
 st.title("🩺 Diabetes Risk Predictor")
 st.caption("A student project. This is an estimate, not a diagnosis.")
 model, best, table, background = train()
 
+# ========== SIDEBAR SLIDERS FOR PATIENT DETAILS ==========
 st.sidebar.header("Patient details")
 st.sidebar.caption("Move the sliders to see how the estimate changes.")
 vals = [st.sidebar.slider("Age", 21, 80, 35),
@@ -68,10 +74,12 @@ vals = [st.sidebar.slider("Age", 21, 80, 35),
         st.sidebar.slider("BMI", 15.0, 60.0, 27.0),
         st.sidebar.slider("Diastolic BP (mm Hg)", 40, 120, 72),
         st.sidebar.slider("Family history score", 0.05, 2.5, 0.4)]
+# ========== PREDICT THE RISK ==========
 x = pd.DataFrame([vals], columns=COLS)
 risk = model.predict_proba(x)[0, 1]
 st.metric("Estimated risk", f"{risk:.0%}")
 
+# ========== SHAP CHART: EXPLAINS THE ESTIMATE ==========
 st.subheader("What moved this estimate")
 ex = shap.Explainer(lambda a: model.predict_proba(pd.DataFrame(a, columns=COLS))[:, 1],
                     background.fillna(background.median()), feature_names=NAMES)
@@ -82,11 +90,13 @@ ax.barh(NAMES, effects, color=["firebrick" if e > 0 else "seagreen" for e in eff
 ax.set_xlabel("Effect on risk (red raises, green lowers)")
 st.pyplot(fig)
 
+# ========== DOWNLOADABLE REPORT ==========
 report = "Diabetes risk report (estimate, not a diagnosis)\n\n"
 report += "".join(f"{n}: {v} (effect {e:+.2f})\n" for n, v, e in zip(NAMES, vals, effects))
 report += f"\nEstimated risk: {risk:.0%}\nModel: {best}\n"
 st.download_button("Download report", report, "report.txt")
 
+# ========== SCROLLING HEALTHY FOOD CARDS ==========
 st.subheader("Healthy food guide")
 PEXELS = "https://images.pexels.com/photos/{0}/pexels-photo-{0}.jpeg?auto=compress&cs=tinysrgb&w=200"
 FOODS = [(39309054, "Apple", "Choose whole fruit instead of fruit juice."),
@@ -111,7 +121,7 @@ st.html(f"""<style>
 </style><div class="win"><div class="roll">{cards}{cards}</div></div>""")
 st.caption("General guidance, not a personal diet plan. Photos from Pexels.")
 
-# Falling photos in the background
+# ========== FALLING FOOD PHOTOS IN THE BACKGROUND ==========
 drops = "".join(
     f'<img class="food" src="{PEXELS.format(f[0])}" alt="" '
     f'style="left:{n * 16 + 3}%; animation-delay:-{n * 7 % 16}s;">'
@@ -124,7 +134,7 @@ st.markdown("""<style>
 @media (prefers-reduced-motion: reduce) {.food {display:none;}}
 </style>""" + drops, unsafe_allow_html=True)
 
-# Floating AI chat
+# ========== CHAT MEMORY AND HUMOUR SLIDER ==========
 if "chat" not in st.session_state:
     st.session_state.chat = []
     st.session_state.chat_open = False
@@ -132,6 +142,7 @@ if "chat" not in st.session_state:
 # Sidebar widgets must stay outside the fragment
 humour = st.sidebar.slider("Chatbot humour", 0, 10, 3)
 
+# ========== DESIGN OF THE CHAT BUTTON AND CHAT PANEL (CSS) ==========
 st.html("""<style>
 /* Animated icon */
 .st-key-chat_fab {position:fixed; right:32px; bottom:460px; width:72px !important; z-index:1001}
@@ -156,9 +167,11 @@ st.html("""<style>
   .st-key-chat_fab button, .st-key-chat_panel {animation:none}}
 </style>""")
 
+# ========== OPEN OR CLOSE THE CHAT ==========
 def toggle_chat():
     st.session_state.chat_open = not st.session_state.chat_open
 
+# ========== CHAT WIDGET AND GEMINI AI REPLY ==========
 @st.fragment  # only the chat reruns, so the rest of the page stays still
 def chat_widget(humour):
     st.button("✖️" if st.session_state.chat_open else "🤖", key="chat_fab",
@@ -167,8 +180,8 @@ def chat_widget(humour):
         st.markdown("""<style>
         .st-key-chat_fab button {
           background:url("https://cdn-icons-png.flaticon.com/512/18355/18355222.png")
-          center/80% no-repeat, #fff}
-        .st-key-chat_fab button p {font-size:0}
+          center/80% no-repeat, #fff !important}
+        .st-key-chat_fab button p {font-size:0 !important}
         </style>""", unsafe_allow_html=True)
         return
 
@@ -204,7 +217,9 @@ Question: {q}"""
 
 chat_widget(humour)
 
+# ========== MODEL COMPARISON TABLE ==========
 with st.expander("Model comparison"):
     st.dataframe(table, hide_index=True)
 
+# ========== ICON CREDIT ==========
 st.caption("[Chatbot icon by littleicon - Flaticon](https://www.flaticon.com/free-icon/happy_18355222)")
