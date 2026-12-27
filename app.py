@@ -1,0 +1,103 @@
+import numpy as np, pandas as pd, shap, streamlit as st
+import matplotlib.pyplot as plt
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import recall_score, roc_auc_score
+from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.model_selection import cross_val_score, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.tree import DecisionTreeClassifier
+from xgboost import XGBClassifier
+
+COLS = ["Age", "Glucose", "BMI", "BloodPressure", "DiabetesPedigreeFunction"]
+NAMES = ["Age", "Glucose", "BMI", "Diastolic BP", "Family history score"]
+# Starter notes. Replace with text from WHO / ICMR documents and cite them.
+NOTES = [
+ "Blood glucose: high blood sugar is the main sign of diabetes. A doctor confirms it with tests such as fasting glucose or HbA1c.",
+ "BMI is weight divided by height squared. Excess body weight raises the risk of type 2 diabetes.",
+ "Exercise: at least 150 minutes of moderate physical activity a week helps lower the risk of type 2 diabetes.",
+ "Diet and food: eat more vegetables, whole grains and pulses, and cut down on sugary drinks and refined food.",
+ "Family history: having a parent, brother or sister with diabetes raises your risk.",
+ "Symptoms of diabetes include thirst, frequent urination, tiredness, blurred vision and weight loss.",
+ "Blood pressure: high blood pressure often occurs with diabetes and adds to heart and kidney risk.",
+]
+
+@st.cache_resource
+def train():
+    df = pd.read_csv("diabetes.csv")
+    X, y = df[COLS].astype(float), df["Outcome"]
+    for c in ["Glucose", "BMI", "BloodPressure"]:
+        X[c] = X[c].replace(0, np.nan)
+    Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
+    models = {
+        "Logistic Regression": LogisticRegression(),
+        "Decision Tree": DecisionTreeClassifier(max_depth=4, random_state=42),
+        "Random Forest": RandomForestClassifier(n_estimators=200, max_depth=5, random_state=42),
+        "XGBoost": XGBClassifier(n_estimators=100, max_depth=3, learning_rate=0.05),
+    }
+    pipes, rows = {}, []
+    for name, m in models.items():
+        p = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), m)
+        cv = cross_val_score(p, Xtr, ytr, cv=5, scoring="roc_auc").mean()
+        p.fit(Xtr, ytr)
+        rows.append([name, cv, roc_auc_score(yte, p.predict_proba(Xte)[:, 1]),
+                     recall_score(yte, p.predict(Xte))])
+        pipes[name] = p
+    table = pd.DataFrame(rows, columns=["Model", "CV ROC-AUC", "Test ROC-AUC", "Test recall"])
+    best = table.loc[table["CV ROC-AUC"].idxmax(), "Model"]
+    return pipes[best], best, table, Xtr.sample(50, random_state=1)
+
+def answer(q):
+    v = TfidfVectorizer(stop_words="english")
+    m = v.fit_transform(NOTES + [q])
+    s = cosine_similarity(m[-1], m[:-1])[0]
+    return NOTES[s.argmax()] if s.max() > 0 else "I don't have that in my notes. Please ask a doctor."
+
+st.title("Diabetes risk check")
+st.caption("A student project. This is an estimate, not a diagnosis.")
+model, best, table, background = train()
+
+st.sidebar.header("Patient details")
+st.sidebar.caption("Move the sliders to see how the estimate changes.")
+vals = [st.sidebar.slider("Age", 21, 80, 35),
+        st.sidebar.slider("Glucose, 2-hour test (mg/dL)", 50, 200, 110),
+        st.sidebar.slider("BMI", 15.0, 60.0, 27.0),
+        st.sidebar.slider("Diastolic BP (mm Hg)", 40, 120, 72),
+        st.sidebar.slider("Family history score", 0.05, 2.5, 0.4)]
+x = pd.DataFrame([vals], columns=COLS)
+risk = model.predict_proba(x)[0, 1]
+st.metric("Estimated risk", f"{risk:.0%}")
+
+st.subheader("What moved this estimate")
+ex = shap.Explainer(lambda a: model.predict_proba(pd.DataFrame(a, columns=COLS))[:, 1],
+                    background.fillna(background.median()), feature_names=NAMES)
+sv = ex(x)
+effects = sv.values[0]
+fig, ax = plt.subplots(figsize=(6, 3))
+ax.barh(NAMES, effects, color=["firebrick" if e > 0 else "seagreen" for e in effects])
+ax.set_xlabel("Effect on risk (red raises, green lowers)")
+st.pyplot(fig)
+
+report = "Diabetes risk report (estimate, not a diagnosis)\n\n"
+report += "".join(f"{n}: {v} (effect {e:+.2f})\n" for n, v, e in zip(NAMES, vals, effects))
+report += f"\nEstimated risk: {risk:.0%}\nModel: {best}\n"
+st.download_button("Download report", report, "report.txt")
+
+st.subheader("Ask a question")
+q = st.text_input("For example: how does exercise help?")
+if q:
+    try:
+        from google import genai
+        client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+        prompt = f"Answer simply, using only these notes. If they don't cover it, say so.\nNotes: {NOTES}\nQuestion: {q}"
+        r = client.models.generate_content(model="gemini-3.8-flash", contents=prompt)
+        st.write(r.text)
+    except Exception:
+        st.caption("AI answer unavailable, showing a saved note.")
+        st.write(answer(q))
+
+with st.expander("Model comparison"):
+    st.dataframe(table, hide_index=True)
