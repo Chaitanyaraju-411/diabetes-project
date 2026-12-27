@@ -246,6 +246,3 @@ chat_widget(humour)
 # ========== MODEL COMPARISON TABLE ==========
 with model_tab:
     st.dataframe(table, hide_index=True)
-
-# ========== ICON CREDIT ==========
-st.caption("[Chatbot icon by littleicon - Flaticon](https://www.flaticon.com/free-icon/happy_18355222)")
