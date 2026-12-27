@@ -61,9 +61,31 @@ def answer(q):
     return NOTES[s.argmax()] if s.max() > 0 else "I don't have that in my notes. Please ask a doctor."
 
 # ========== PAGE TITLE AND MODEL LOADING ==========
-st.set_page_config(page_title="Diabetes Risk Predictor", page_icon="🩺")
-st.title("🩺 Diabetes Risk Predictor")
-st.caption("A student project. This is an estimate, not a diagnosis.")
+st.set_page_config(page_title="Diabetes Risk Predictor", page_icon="🩺", layout="wide")
+st.html("""<style>
+.block-container {max-width:960px; padding-top:3.5rem}
+.hero {padding:30px 34px; border-radius:24px; color:#fff;
+  background:radial-gradient(circle at 90% 10%,#2DD4BF 0,transparent 45%),linear-gradient(120deg,#063B37,#0F766E)}
+.hero h1 {color:#fff; margin:0; padding:0; font-size:2.3rem}
+.hero p {margin:8px 0 0; opacity:.9}
+.panel {background:#fff; color:#12302C; border:1px solid #CFE7E2; border-radius:20px; padding:22px; min-height:330px}
+.dial {width:200px; height:200px; border-radius:50%; margin:14px auto; display:grid; place-items:center}
+.dial div {width:154px; height:154px; border-radius:50%; background:#fff; display:grid; place-items:center;
+  font-size:3rem; font-weight:700}
+.level {text-align:center; font-weight:700; font-size:1.15rem}
+.row {display:grid; grid-template-columns:140px 1fr 56px; gap:10px; align-items:center; margin:18px 0}
+.track {height:14px; border-radius:9px; background:#EEF4F3; overflow:hidden}
+.fill {height:100%; border-radius:9px; animation:grow .8s ease-out}
+@keyframes grow {from {width:0}}
+.foods {display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:16px}
+.food-card {background:#E6F4F1; color:#12302C; border-radius:18px; overflow:hidden; transition:transform .2s}
+.food-card:hover {transform:translateY(-6px)}
+.food-card img {width:100%; height:150px; object-fit:cover}
+.food-card div {padding:12px 14px}
+@media (prefers-reduced-motion:reduce) {.fill {animation:none} .food-card {transition:none}}
+</style>
+<div class="hero"><h1>🩺 Diabetes Risk Predictor</h1>
+<p>Move the sliders and see how the estimate changes. A student project, not a diagnosis.</p></div>""")
 model, best, table, background = train()
 
 # ========== SIDEBAR SLIDERS FOR PATIENT DETAILS ==========
@@ -77,7 +99,11 @@ vals = [st.sidebar.slider("Age", 21, 80, 35),
 # ========== PREDICT THE RISK ==========
 x = pd.DataFrame([vals], columns=COLS)
 risk = model.predict_proba(x)[0, 1]
-st.metric("Estimated risk", f"{risk:.0%}")
+# Display bands chosen for this app, not medical cut-offs
+level, colour = (("Lower estimate", "#15803D") if risk < 0.3 else
+                 ("Medium estimate", "#D97706") if risk < 0.6 else
+                 ("Higher estimate", "#B91C1C"))
+result_tab, food_tab, model_tab = st.tabs(["Your result", "Food guide", "Model comparison"])
 
 # ========== SHAP CHART: EXPLAINS THE ESTIMATE ==========
 st.subheader("What moved this estimate")
@@ -85,19 +111,26 @@ ex = shap.Explainer(lambda a: model.predict_proba(pd.DataFrame(a, columns=COLS))
                     background.fillna(background.median()), feature_names=NAMES)
 sv = ex(x)
 effects = sv.values[0]
-fig, ax = plt.subplots(figsize=(6, 3))
-ax.barh(NAMES, effects, color=["firebrick" if e > 0 else "seagreen" for e in effects])
-ax.set_xlabel("Effect on risk (red raises, green lowers)")
-st.pyplot(fig)
+top = max(abs(effects).max(), 0.01)
+bars = "".join(
+    f'<div class="row"><span>{n}</span><div class="track"><div class="fill" '
+    f'style="width:{abs(e) / top * 100:.0f}%; background:{"#B91C1C" if e > 0 else "#15803D"}"></div></div>'
+    f'<b>{e:+.2f}</b></div>' for n, e in zip(NAMES, effects))
+with result_tab:
+    left, right = st.columns([2, 3])
+    left.html(f"""<div class="panel"><b>Estimated risk</b>
+<div class="dial" style="background:conic-gradient({colour} {risk:.0%}, #EEF4F3 0)"><div>{risk:.0%}</div></div>
+<div class="level" style="color:{colour}">{level}</div></div>""")
+    right.html(f"""<div class="panel"><b>What moved this estimate</b>{bars}
+<small>Red raises the estimate, green lowers it.</small></div>""")
 
 # ========== DOWNLOADABLE REPORT ==========
 report = "Diabetes risk report (estimate, not a diagnosis)\n\n"
 report += "".join(f"{n}: {v} (effect {e:+.2f})\n" for n, v, e in zip(NAMES, vals, effects))
 report += f"\nEstimated risk: {risk:.0%}\nModel: {best}\n"
-st.download_button("Download report", report, "report.txt")
+result_tab.download_button("Download report", report, "report.txt")
 
 # ========== SCROLLING HEALTHY FOOD CARDS ==========
-st.subheader("Healthy food guide")
 PEXELS = "https://images.pexels.com/photos/{0}/pexels-photo-{0}.jpeg?auto=compress&cs=tinysrgb&w=200"
 FOODS = [(39309054, "Apple", "Choose whole fruit instead of fruit juice."),
          (7330428, "Broccoli", "Fill half your plate with vegetables."),
@@ -106,33 +139,25 @@ FOODS = [(39309054, "Apple", "Choose whole fruit instead of fruit juice."),
          (5785658, "Avocado", "Has healthy fats. Eat in small portions."),
          (842545, "Balanced meal", "Half vegetables, a quarter protein, a quarter whole grains.")]
 cards = "".join(
-    f'<div class="card"><img src="{PEXELS.format(i)}" alt="{name}">'
+    f'<div class="food-card"><img src="{PEXELS.format(i).replace("w=200", "w=500")}" alt="{name}">'
     f'<div><b>{name}</b><br>{tip}</div></div>' for i, name, tip in FOODS)
-st.html(f"""<style>
-.win {{height:380px; overflow:hidden; perspective:900px}}
-.roll {{animation:roll 30s linear infinite}}
-.win:hover .roll {{animation-play-state:paused}}
-@keyframes roll {{from {{transform:translateY(-50%)}} to {{transform:translateY(0)}}}}
-.card {{display:flex; align-items:center; gap:18px; margin:0 12px; padding:14px 14px; margin-bottom:14px;
-  border-radius:16px; background:#E6F4F1; color:#12302C; transform:rotateY(-6deg);
-  box-shadow:8px 8px 16px rgba(0,0,0,.18)}}
-.card img {{width:90px; height:90px; object-fit:cover; border-radius:14px}}
-@media (prefers-reduced-motion:reduce) {{.roll {{animation:none}} .win {{overflow:auto}}}}
-</style><div class="win"><div class="roll">{cards}{cards}</div></div>""")
-st.caption("General guidance, not a personal diet plan. Photos from Pexels.")
+with food_tab:
+    st.html(f'<div class="foods">{cards}</div>')
+    st.caption("General guidance, not a personal diet plan. Photos from Pexels.")
 
 # ========== FALLING FOOD PHOTOS IN THE BACKGROUND ==========
-drops = "".join(
-    f'<img class="food" src="{PEXELS.format(f[0])}" alt="" '
-    f'style="left:{n * 16 + 3}%; animation-delay:-{n * 7 % 16}s;">'
-    for n, f in enumerate(FOODS))
-st.markdown("""<style>
+if st.sidebar.toggle("Falling food photos", value=False):
+    drops = "".join(
+        f'<img class="food" src="{PEXELS.format(f[0])}" alt="" '
+        f'style="left:{n * 16 + 3}%; animation-delay:-{n * 7 % 16}s;">'
+        for n, f in enumerate(FOODS))
+    st.markdown("""<style>
 .food {position:fixed; top:-100px; width:80px; height:80px; object-fit:cover;
-       border-radius:50%; opacity:0.2; pointer-events:none; z-index:1;
-       animation:fall 16s linear infinite;}
+           border-radius:50%; opacity:0.2; pointer-events:none; z-index:1;
+           animation:fall 16s linear infinite;}
 @keyframes fall {to {transform:translateY(115vh) rotate(360deg);}}
 @media (prefers-reduced-motion: reduce) {.food {display:none;}}
-</style>""" + drops, unsafe_allow_html=True)
+    </style>""" + drops, unsafe_allow_html=True)
 
 # ========== CHAT MEMORY AND HUMOUR SLIDER ==========
 if "chat" not in st.session_state:
@@ -218,7 +243,7 @@ Question: {q}"""
 chat_widget(humour)
 
 # ========== MODEL COMPARISON TABLE ==========
-with st.expander("Model comparison"):
+with model_tab:
     st.dataframe(table, hide_index=True)
 
 # ========== ICON CREDIT ==========
