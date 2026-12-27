@@ -112,6 +112,43 @@ st.html(f"""<style>
 </style><div class="win"><div class="roll">{cards}{cards}</div></div>""")
 st.caption("General guidance, not a personal diet plan. Food pictures: Microsoft Fluent Emoji.")
 
+st.subheader("Healthy food guide")
+PEXELS = "https://images.pexels.com/photos/{0}/pexels-photo-{0}.jpeg?auto=compress&cs=tinysrgb&w=200"
+FOODS = [(39309054, "Apple", "Choose whole fruit instead of fruit juice."),
+         (7330428, "Broccoli", "Fill half your plate with vegetables."),
+         (9030135, "Carrot", "A crunchy vegetable for snacks and salads."),
+         (4399936, "Banana", "Fruit has natural sugar, so watch the portion."),
+         (5785658, "Avocado", "Has healthy fats. Eat in small portions."),
+         (842545, "Balanced meal", "Half vegetables, a quarter protein, a quarter whole grains.")]
+cards = "".join(
+    f'<div class="card"><img src="{PEXELS.format(i)}" alt="{name}">'
+    f'<div><b>{name}</b><br>{tip}</div></div>' for i, name, tip in FOODS)
+st.html(f"""<style>
+.win {{height:380px; overflow:hidden; perspective:900px}}
+.roll {{animation:roll 30s linear infinite}}
+.win:hover .roll {{animation-play-state:paused}}
+@keyframes roll {{from {{transform:translateY(-50%)}} to {{transform:translateY(0)}}}}
+.card {{display:flex; align-items:center; gap:18px; margin:0 12px; padding:14px 14px; margin-bottom:14px;
+  border-radius:16px; background:#E6F4F1; color:#12302C; transform:rotateY(-6deg);
+  box-shadow:8px 8px 16px rgba(0,0,0,.18)}}
+.card img {{width:90px; height:90px; object-fit:cover; border-radius:14px}}
+@media (prefers-reduced-motion:reduce) {{.roll {{animation:none}} .win {{overflow:auto}}}}
+</style><div class="win"><div class="roll">{cards}{cards}</div></div>""")
+st.caption("General guidance, not a personal diet plan. Photos from Pexels.")
+
+# Falling photos in the background
+drops = "".join(
+    f'<img class="food" src="{PEXELS.format(f[0])}" alt="" '
+    f'style="left:{n * 16 + 3}%; animation-delay:-{n * 7 % 16}s;">'
+    for n, f in enumerate(FOODS))
+st.markdown("""<style>
+.food {position:fixed; top:-100px; width:80px; height:80px; object-fit:cover;
+       border-radius:50%; opacity:0.2; pointer-events:none; z-index:1;
+       animation:fall 16s linear infinite;}
+@keyframes fall {to {transform:translateY(115vh) rotate(360deg);}}
+@media (prefers-reduced-motion: reduce) {.food {display:none;}}
+</style>""" + drops, unsafe_allow_html=True)
+
 st.subheader("Chat about diabetes")
 if "chat" not in st.session_state:
     st.session_state.chat = []
