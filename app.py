@@ -63,6 +63,7 @@ def answer(q):
 # ========== PAGE TITLE AND MODEL LOADING ==========
 st.set_page_config(page_title="Diabetes Risk Predictor", page_icon="🩺", layout="wide")
 st.html("""<style>
+html {font-size:18px}  /* base text size */
 .block-container {max-width:960px; padding-top:3.5rem}
 .hero {padding:30px 34px; border-radius:24px; color:#fff;
   background:radial-gradient(circle at 90% 10%,#2DD4BF 0,transparent 45%),linear-gradient(120deg,#063B37,#0F766E)}
@@ -73,7 +74,7 @@ st.html("""<style>
 .dial div {width:154px; height:154px; border-radius:50%; background:#fff; display:grid; place-items:center;
   font-size:3rem; font-weight:700}
 .level {text-align:center; font-weight:700; font-size:1.15rem}
-.row {display:grid; grid-template-columns:140px 1fr 56px; gap:10px; align-items:center; margin:18px 0}
+.row {display:grid; grid-template-columns:170px 1fr 62px; gap:10px; align-items:center; margin:18px 0}
 .track {height:14px; border-radius:9px; background:#EEF4F3; overflow:hidden}
 .fill {height:100%; border-radius:9px; animation:grow .8s ease-out}
 @keyframes grow {from {width:0}}
