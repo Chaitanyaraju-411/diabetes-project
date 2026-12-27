@@ -86,18 +86,29 @@ report += "".join(f"{n}: {v} (effect {e:+.2f})\n" for n, v, e in zip(NAMES, vals
 report += f"\nEstimated risk: {risk:.0%}\nModel: {best}\n"
 st.download_button("Download report", report, "report.txt")
 
-st.subheader("Ask a question")
-q = st.text_input("For example: how does exercise help?")
+st.subheader("Chat about diabetes")
+if "chat" not in st.session_state:
+    st.session_state.chat = []
+for role, text in st.session_state.chat:
+    st.chat_message(role).write(text)
+
+q = st.chat_input("Ask about diabetes")
 if q:
+    st.chat_message("user").write(q)
     try:
         from google import genai
         client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
-        prompt = f"Answer simply, using only these notes. If they don't cover it, say so.\nNotes: {NOTES}\nQuestion: {q}"
-        r = client.models.generate_content(model="gemini-3.8-flash", contents=prompt)
-        st.write(r.text)
+        prompt = f"""You are a friendly diabetes information assistant.
+Answer in simple words. You may use general knowledge and these notes: {NOTES}
+Only discuss diabetes and healthy living. Do not diagnose or suggest medicine doses.
+For urgent symptoms, tell the person to get medical help immediately.
+Earlier chat: {st.session_state.chat[-6:]}
+Question: {q}"""
+        reply = client.models.generate_content(model="gemini-3.8-flash", contents=prompt).text
     except Exception:
-        st.caption("AI answer unavailable, showing a saved note.")
-        st.write(answer(q))
+        reply = "AI is unavailable right now. Saved note: " + answer(q)
+    st.chat_message("assistant").write(reply)
+    st.session_state.chat += [("user", q), ("assistant", reply)]
 
 with st.expander("Model comparison"):
     st.dataframe(table, hide_index=True)
