@@ -144,7 +144,6 @@ cards = "".join(
 with food_tab:
     st.subheader("Healthy food guide")
     st.html(f'<div class="foods">{cards}</div>')
-    st.caption("General guidance, not a personal diet plan. Photos from Pexels.")
 
 # ========== FALLING FOOD PHOTOS IN THE BACKGROUND ==========
 if st.sidebar.toggle("Falling food photos", value=False):
