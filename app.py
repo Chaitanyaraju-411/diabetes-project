@@ -85,17 +85,18 @@ st.html("""<style>
 @media (prefers-reduced-motion:reduce) {.fill {animation:none} .food-card {transition:none}}
 </style>
 <div class="hero"><h1>🩺 Diabetes Risk Predictor</h1>
-<p>Move the sliders and see how the estimate changes. A student project, not a diagnosis.</p></div>""")
+<p>Enter your values and see how the estimate changes. A student project, not a diagnosis.</p></div>""")
 model, best, table, background = train()
 
-# ========== SIDEBAR SLIDERS FOR PATIENT DETAILS ==========
+# ========== SIDEBAR INPUT BOXES FOR PATIENT DETAILS ==========
 st.sidebar.header("Patient details")
-st.sidebar.caption("Move the sliders to see how the estimate changes.")
-vals = [st.sidebar.slider("Age", 21, 80, 35),
-        st.sidebar.slider("Glucose, 2-hour test (mg/dL)", 50, 200, 110),
-        st.sidebar.slider("BMI", 15.0, 60.0, 27.0),
-        st.sidebar.slider("Diastolic BP (mm Hg)", 40, 120, 72),
-        st.sidebar.slider("Family history score", 0.05, 2.5, 0.4)]
+st.sidebar.caption("Type your values and press Enter.")
+vals = [st.sidebar.number_input("Age", 21, 80, 35),
+        st.sidebar.number_input("Glucose, 2-hour test (mg/dL)", 50, 200, 110),
+        st.sidebar.number_input("BMI", 15.0, 60.0, 27.0, step=0.1, format="%.1f"),
+        st.sidebar.number_input("Diastolic BP (mm Hg)", 40, 120, 72),
+        st.sidebar.number_input("Family history score", 0.05, 2.5, 0.4, step=0.05)]
+
 # ========== PREDICT THE RISK ==========
 x = pd.DataFrame([vals], columns=COLS)
 risk = model.predict_proba(x)[0, 1]
@@ -103,10 +104,9 @@ risk = model.predict_proba(x)[0, 1]
 level, colour = (("Lower estimate", "#15803D") if risk < 0.3 else
                  ("Medium estimate", "#D97706") if risk < 0.6 else
                  ("Higher estimate", "#B91C1C"))
-result_tab, food_tab, model_tab = st.tabs(["Your result", "Food guide", "Model comparison"])
+result_tab, model_tab = st.tabs(["Your result", "Model comparison"])
 
 # ========== SHAP CHART: EXPLAINS THE ESTIMATE ==========
-st.subheader("What moved this estimate")
 ex = shap.Explainer(lambda a: model.predict_proba(pd.DataFrame(a, columns=COLS))[:, 1],
                     background.fillna(background.median()), feature_names=NAMES)
 sv = ex(x)
@@ -141,7 +141,8 @@ FOODS = [(39309054, "Apple", "Choose whole fruit instead of fruit juice."),
 cards = "".join(
     f'<div class="food-card"><img src="{PEXELS.format(i).replace("w=200", "w=500")}" alt="{name}">'
     f'<div><b>{name}</b><br>{tip}</div></div>' for i, name, tip in FOODS)
-with food_tab:
+with result_tab:
+    st.subheader("Healthy food guide")
     st.html(f'<div class="foods">{cards}</div>')
     st.caption("General guidance, not a personal diet plan. Photos from Pexels.")
 
