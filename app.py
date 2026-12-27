@@ -105,7 +105,8 @@ Only discuss diabetes and healthy living. Do not diagnose or suggest medicine do
 For urgent symptoms, tell the person to get medical help immediately.
 Earlier chat: {st.session_state.chat[-6:]}
 Question: {q}"""
-        reply = client.models.generate_content(model="gemini-3.8-flash", contents=prompt).text
+        with st.spinner("Thinking..."):
+            reply = client.models.generate_content(model="gemini-3.1-flash-lite", contents=prompt).text
     except Exception as e:
         st.error(str(e)[:300])
         reply = "AI is unavailable right now. Saved note: " + answer(q)
