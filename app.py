@@ -124,33 +124,79 @@ st.markdown("""<style>
 @media (prefers-reduced-motion: reduce) {.food {display:none;}}
 </style>""" + drops, unsafe_allow_html=True)
 
-st.subheader("Chat about diabetes")
+# Floating AI chat
 if "chat" not in st.session_state:
     st.session_state.chat = []
-for role, text in st.session_state.chat:
-    st.chat_message(role).write(text)
+    st.session_state.chat_open = False
 
+# Sidebar widgets must stay outside the fragment
 humour = st.sidebar.slider("Chatbot humour", 0, 10, 3)
-q = st.chat_input("Ask about diabetes")
-if q:
-    st.chat_message("user").write(q)
-    try:
-        from google import genai
-        client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
-        prompt = f"""You are a friendly diabetes information assistant.
+
+st.html("""<style>
+/* Animated icon */
+.st-key-chat_fab {position:fixed; right:32px; bottom:460px; width:72px !important; z-index:1001}
+.st-key-chat_fab button {width:72px; height:72px; border-radius:50%; border:none;
+  background:linear-gradient(135deg,#0F766E,#14B8A6);
+  animation:bob 3s ease-in-out infinite, ring 2s ease-out infinite}
+.st-key-chat_fab button p {font-size:34px; line-height:1}
+@keyframes bob {50% {transform:translateY(-10px)}}
+@keyframes ring {from {box-shadow:0 0 0 0 rgba(20,184,166,.7)}
+                 to   {box-shadow:0 0 0 20px rgba(20,184,166,0)}}
+
+/* Chat panel */
+.st-key-chat_panel {position:fixed; right:16px; bottom:70px; z-index:1000;
+  width:min(420px, calc(100vw - 32px)) !important;
+  background:#fff; color:#12302C; padding:14px; border-radius:18px;
+  border:2px solid #0F766E; box-shadow:0 12px 32px rgba(0,0,0,.2);
+  animation:pop .25s ease-out}
+@keyframes pop {from {opacity:0; transform:translateY(20px) scale(.95)}}
+
+@media (max-height:700px) {.st-key-chat_fab {bottom:auto; top:70px}}
+@media (prefers-reduced-motion:reduce) {
+  .st-key-chat_fab button, .st-key-chat_panel {animation:none}}
+</style>""")
+
+def toggle_chat():
+    st.session_state.chat_open = not st.session_state.chat_open
+
+@st.fragment  # only the chat reruns, so the rest of the page stays still
+def chat_widget(humour):
+    st.button("✖️" if st.session_state.chat_open else "🤖", key="chat_fab",
+              on_click=toggle_chat, help="Chat about diabetes")
+    if not st.session_state.chat_open:
+        return
+
+    with st.container(key="chat_panel"):
+        st.markdown("**Chat about diabetes**")
+        box = st.container(height=230)
+        q = st.chat_input("Ask about diabetes")
+
+    with box:
+        for role, text in st.session_state.chat:
+            st.chat_message(role).write(text)
+        if not q:
+            return
+        st.chat_message("user").write(q)
+        try:
+            from google import genai
+            client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+            prompt = f"""You are a friendly diabetes information assistant.
 Answer in simple words. You may use general knowledge and these notes: {NOTES}
 Humour level: {humour} out of 10. Never joke about symptoms, test results, risk or anyone's body.
 Only discuss diabetes and healthy living. Do not diagnose or suggest medicine doses.
 For urgent symptoms, tell the person to get medical help immediately.
 Earlier chat: {st.session_state.chat[-6:]}
 Question: {q}"""
-        with st.spinner("Thinking..."):
-            reply = client.models.generate_content(model="gemini-3.1-flash-lite", contents=prompt).text
-    except Exception as e:
-        st.error(str(e)[:300])
-        reply = "AI is unavailable right now. Saved note: " + answer(q)
-    st.chat_message("assistant").write(reply)
-    st.session_state.chat += [("user", q), ("assistant", reply)]
+            with st.spinner("Thinking..."):
+                reply = client.models.generate_content(
+                    model="gemini-3.1-flash-lite", contents=prompt).text
+        except Exception as e:
+            st.error(str(e)[:300])
+            reply = "AI is unavailable right now. Saved note: " + answer(q)
+        st.chat_message("assistant").write(reply)
+        st.session_state.chat += [("user", q), ("assistant", reply)]
+
+chat_widget(humour)
 
 with st.expander("Model comparison"):
     st.dataframe(table, hide_index=True)
