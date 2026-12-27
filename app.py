@@ -93,6 +93,7 @@ if "chat" not in st.session_state:
 for role, text in st.session_state.chat:
     st.chat_message(role).write(text)
 
+humour = st.sidebar.slider("Chatbot humour", 0, 10, 3)
 q = st.chat_input("Ask about diabetes")
 if q:
     st.chat_message("user").write(q)
@@ -101,6 +102,7 @@ if q:
         client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
         prompt = f"""You are a friendly diabetes information assistant.
 Answer in simple words. You may use general knowledge and these notes: {NOTES}
+Humour level: {humour} out of 10. Never joke about symptoms, test results, risk or anyone's body.
 Only discuss diabetes and healthy living. Do not diagnose or suggest medicine doses.
 For urgent symptoms, tell the person to get medical help immediately.
 Earlier chat: {st.session_state.chat[-6:]}
