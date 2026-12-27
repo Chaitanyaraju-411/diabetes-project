@@ -104,7 +104,7 @@ risk = model.predict_proba(x)[0, 1]
 level, colour = (("Lower estimate", "#15803D") if risk < 0.3 else
                  ("Medium estimate", "#D97706") if risk < 0.6 else
                  ("Higher estimate", "#B91C1C"))
-result_tab, model_tab = st.tabs(["Your result", "Model comparison"])
+result_tab, food_tab, model_tab = st.tabs(["Your result", "Food guide", "Model comparison"])
 
 # ========== SHAP CHART: EXPLAINS THE ESTIMATE ==========
 ex = shap.Explainer(lambda a: model.predict_proba(pd.DataFrame(a, columns=COLS))[:, 1],
@@ -141,7 +141,7 @@ FOODS = [(39309054, "Apple", "Choose whole fruit instead of fruit juice."),
 cards = "".join(
     f'<div class="food-card"><img src="{PEXELS.format(i).replace("w=200", "w=500")}" alt="{name}">'
     f'<div><b>{name}</b><br>{tip}</div></div>' for i, name, tip in FOODS)
-with result_tab:
+with food_tab:
     st.subheader("Healthy food guide")
     st.html(f'<div class="foods">{cards}</div>')
     st.caption("General guidance, not a personal diet plan. Photos from Pexels.")
