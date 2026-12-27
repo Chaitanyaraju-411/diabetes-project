@@ -87,6 +87,31 @@ report += "".join(f"{n}: {v} (effect {e:+.2f})\n" for n, v, e in zip(NAMES, vals
 report += f"\nEstimated risk: {risk:.0%}\nModel: {best}\n"
 st.download_button("Download report", report, "report.txt")
 
+st.subheader("Healthy food guide")
+FOODS = [("Broccoli", "broccoli", "Leafy and green vegetables", "Fill half your plate with vegetables."),
+         ("Tomato", "tomato", "Tomato", "A low-starch vegetable for salads and curries."),
+         ("Cucumber", "cucumber", "Cucumber", "A crunchy, watery snack."),
+         ("Beans", "beans", "Pulses", "Dal, beans and chana give fibre and protein."),
+         ("Sheaf of rice", "sheaf_of_rice", "Whole grains", "Try millets or brown rice, in modest portions."),
+         ("Peanuts", "peanuts", "Nuts", "A small handful, unsalted."),
+         ("Red apple", "red_apple", "Whole fruit", "Better than fruit juice."),
+         ("Glass of milk", "glass_of_milk", "Milk and curd", "Choose them without added sugar.")]
+BASE = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/"
+cards = "".join(
+    f'<div class="card"><img src="{BASE}{folder.replace(" ", "%20")}/3D/{file}_3d.png" alt="{name}">'
+    f'<div><b>{name}</b><br>{tip}</div></div>' for folder, file, name, tip in FOODS)
+st.html(f"""<style>
+.win {{height:380px; overflow:hidden; perspective:900px}}
+.roll {{animation:roll 30s linear infinite}}
+.win:hover .roll {{animation-play-state:paused}}
+@keyframes roll {{from {{transform:translateY(-50%)}} to {{transform:translateY(0)}}}}
+.card {{display:flex; align-items:center; gap:18px; margin:0 12px 14px; padding:14px; border-radius:16px;
+  background:#E6F4F1; color:#12302C; transform:rotateY(-6deg); box-shadow:8px 8px 16px rgba(0,0,0,.18)}}
+.card img {{width:90px; height:90px}}
+@media (prefers-reduced-motion:reduce) {{.roll {{animation:none}} .win {{overflow:auto}}}}
+</style><div class="win"><div class="roll">{cards}{cards}</div></div>""")
+st.caption("General guidance, not a personal diet plan. Food pictures: Microsoft Fluent Emoji.")
+
 st.subheader("Chat about diabetes")
 if "chat" not in st.session_state:
     st.session_state.chat = []
